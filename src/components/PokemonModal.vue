@@ -66,6 +66,18 @@ const getStatWidth = (val) => (val / 150) * 100 + '%';
           </div>
         </div>
       </div>
+
+      <div class="action-footer">
+        <router-link 
+          :to="`/pokemon/${pokemon.pokedex_id}`" 
+          class="details-link"
+          @click="$emit('close')"
+        >
+          En savoir plus
+          <span class="icon">→</span>
+        </router-link>
+      </div>
+      
     </div>
   </div>
 </template>
@@ -189,5 +201,42 @@ const getStatWidth = (val) => (val / 150) * 100 + '%';
 .close-btn:hover {
   background: rgba(255, 255, 255, 0.2);
   transform: scale(1.1);
+}
+.action-footer {
+  margin-top: 25px;
+  display: flex;
+  justify-content: center;
+}
+
+.details-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--type-color);
+  color: white;
+  text-decoration: none;
+  padding: 12px 24px;
+  border-radius: 15px;
+  font-weight: 800;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+  transition: all 0.3s ease;
+}
+
+.details-link:hover {
+  transform: translateY(-3px);
+  filter: brightness(1.2);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+}
+
+.details-link .icon {
+  font-size: 1.2rem;
+  transition: transform 0.3s ease;
+}
+
+.details-link:hover .icon {
+  transform: translateX(5px);
 }
 </style>
