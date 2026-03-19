@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 const route = useRoute();
@@ -15,150 +15,220 @@ const typeColors = {
   Ténèbres: '#4F4747', Vol: '#79A4FF'
 };
 
-onMounted(async () => {
+// 1. Fonction de chargement (réutilisable)
+const loadPokemon = async (id) => {
+  loading.value = true;
   try {
-    // On récupère le Pokémon spécifique via l'ID de l'URL
-    const res = await fetch(`https://tyradex.app/api/v1/pokemon/${route.params.id}`);
+    const res = await fetch(`https://tyradex.app/api/v1/pokemon/${id}`);
     const data = await res.json();
     pokemon.value = data;
   } catch (err) {
-    console.error("Erreur de chargement :", err);
+    console.error("Erreur de fetch :", err);
   } finally {
     loading.value = false;
   }
+};
+
+// 2. Initialisation au montage
+onMounted(() => {
+  loadPokemon(route.params.id);
 });
 
+// 3. LE WATCHER : Crucial pour que le bouton "Suivant" change le contenu
+// On surveille les changements de l'ID dans l'URL
+watch(
+  () => route.params.id,
+  (newId) => {
+    loadPokemon(newId);
+  }
+);
+
+// 4. Calcul de la couleur pour le thème
 const mainColor = computed(() => {
-  return pokemon.value ? (typeColors[pokemon.value.types[0].name] || '#444') : '#444';
+  if (!pokemon.value) return '#444';
+  const firstType = pokemon.value.types[0]?.name;
+  return typeColors[firstType] || '#444';
 });
+
+// 5. Navigation
+const nextPokemon = () => {
+  const nextId = parseInt(route.params.id) + 1;
+  router.push(`/pokemon/${nextId}`);
+};
+
+const prevPokemon = () => {
+  const prevId = parseInt(route.params.id) - 1;
+  if (prevId > 0) router.push(`/pokemon/${prevId}`);
+};
 </script>
 
 <template>
-  <div v-if="loading" class="loader">Chargement du Pokémon...</div>
+  <div class="details-wrapper" :style="{ '--poke-color': mainColor }">
+    
+    <nav class="top-nav">
+      <button @click="router.push('/')" class="btn-back">
+        <span>←</span> Pokédex
+      </button>
 
-  <div v-else-if="pokemon" class="details-page" :style="{ '--poke-color': mainColor }">
-    <button @click="router.push('/')" class="back-btn">← Retour au Pokédex</button>
+      <div class="pagination">
+        <button @click="prevPokemon" :disabled="route.params.id <= 1" class="btn-nav">
+          Précédent
+        </button>
+        <button @click="nextPokemon" class="btn-nav">
+          Suivant
+        </button>
+      </div>
+    </nav>
 
-    <div class="main-card">
-      <div class="visual-section">
-        <div class="image-bg"></div>
-        <img :src="pokemon.sprites.regular" :alt="pokemon.name.fr" />
-        <h1>{{ pokemon.name.fr }}</h1>
-        <div class="types">
+    <div v-if="loading" class="loader">
+      <div class="pokeball-spinner"></div>
+      <p>Chargement des données...</p>
+    </div>
+
+    <div v-else-if="pokemon" class="pokemon-container">
+      <section class="hero-section">
+        <div class="glow" :style="{ background: mainColor }"></div>
+        <img :src="pokemon.sprites.regular" :alt="pokemon.name.fr" class="main-img" />
+        <h1 class="name">{{ pokemon.name.fr }}</h1>
+        <div class="type-list">
           <span v-for="t in pokemon.types" :key="t.name" 
-                :style="{ background: typeColors[t.name] }" class="type-tag">
+                :style="{ backgroundColor: typeColors[t.name] }" class="type-pill">
             {{ t.name }}
           </span>
         </div>
-      </div>
+      </section>
 
-      <div class="content-section">
-        <div class="stats-box">
-          <h3>Statistiques de base</h3>
-          <div v-for="(val, stat) in pokemon.stats" :key="stat" class="stat-line">
-            <span class="label">{{ stat.toUpperCase() }}</span>
-            <div class="bar-container">
-              <div class="bar-fill" :style="{ width: (val/1.5) + '%', background: mainColor }"></div>
+      <section class="info-section">
+        <div class="card">
+          <h3>Statistiques</h3>
+          <div class="stats-list">
+            <div v-for="(val, name) in pokemon.stats" :key="name" class="stat-row">
+              <span class="stat-label">{{ name.replace('_', ' ') }}</span>
+              <div class="bar-bg">
+                <div class="bar-fill" :style="{ width: (val/1.5) + '%', backgroundColor: mainColor }"></div>
+              </div>
+              <span class="stat-num">{{ val }}</span>
             </div>
-            <span class="value">{{ val }}</span>
           </div>
         </div>
 
-        <div class="extra-details">
-          <h3>Informations complémentaires</h3>
-          <div class="info-grid">
-            <div class="info-item">
-              <span class="info-label">Taille</span>
-              <span class="info-val">{{ pokemon.height || 'Inconnue' }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Poids</span>
-              <span class="info-val">{{ pokemon.weight || 'Inconnu' }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Génération</span>
-              <span class="info-val">{{ pokemon.generation }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Rang National</span>
-              <span class="info-val">#{{ pokemon.pokedex_id }}</span>
-            </div>
+        <div class="card details-grid">
+          <div class="detail-item">
+            <span class="label">Poids</span>
+            <span class="value">{{ pokemon.weight }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="label">Taille</span>
+            <span class="value">{{ pokemon.height }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="label">Génération</span>
+            <span class="value">{{ pokemon.generation }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="label">Rang</span>
+            <span class="value">#{{ pokemon.pokedex_id }}</span>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   </div>
 </template>
 
 <style scoped>
-.details-page {
-  max-width: 1000px;
-  margin: 40px auto;
-  padding: 20px;
+.details-wrapper {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 40px 20px;
+  min-height: 100vh;
 }
 
-.back-btn {
-  background: none; border: none; color: #666; cursor: pointer;
-  font-weight: bold; margin-bottom: 20px; transition: color 0.3s;
+/* Navigation */
+.top-nav {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 30px;
 }
-.back-btn:hover { color: var(--poke-color); }
 
-.main-card {
+.btn-back, .btn-nav {
+  background: white;
+  border: 1px solid #ddd;
+  padding: 10px 20px;
+  border-radius: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.btn-nav:hover:not(:disabled) {
+  border-color: var(--poke-color);
+  color: var(--poke-color);
+}
+
+/* Layout */
+.pokemon-container {
   display: grid;
   grid-template-columns: 1fr 1.5fr;
+  gap: 40px;
+}
+
+/* Hero Section */
+.hero-section {
+  position: relative;
   background: white;
   border-radius: 30px;
-  overflow: hidden;
-  box-shadow: 0 20px 50px rgba(0,0,0,0.1);
-}
-
-/* Section Visuelle */
-.visual-section {
-  background: linear-gradient(180deg, #fff 0%, var(--poke-color) 200%);
-  padding: 40px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  padding: 50px;
   text-align: center;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.05);
 }
 
-.visual-section img { width: 250px; filter: drop-shadow(0 10px 20px rgba(0,0,0,0.2)); }
-
-/* Section Stats & Infos */
-.content-section { padding: 40px; }
-
-.stat-line {
-  display: flex; align-items: center; gap: 15px; margin-bottom: 12px;
-}
-.label { width: 80px; font-size: 0.7rem; font-weight: 800; color: #999; }
-.bar-container { flex: 1; height: 8px; background: #eee; border-radius: 4px; overflow: hidden; }
-.bar-fill { height: 100%; border-radius: 4px; }
-.value { font-weight: bold; width: 30px; text-align: right; }
-
-.extra-details {
-  margin-top: 30px;
-  padding-top: 30px;
-  border-top: 1px solid #eee;
+.main-img {
+  width: 280px;
+  z-index: 2;
+  position: relative;
+  filter: drop-shadow(0 10px 20px rgba(0,0,0,0.1));
 }
 
-.info-grid {
+.glow {
+  position: absolute;
+  top: 10%; left: 10%; width: 80%; height: 60%;
+  filter: blur(60px); opacity: 0.2; border-radius: 50%;
+}
+
+.name { font-size: 3rem; font-weight: 900; margin: 20px 0; color: #2d3436; }
+
+/* Stats & Cards */
+.card {
+  background: white;
+  padding: 30px;
+  border-radius: 25px;
+  margin-bottom: 20px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+}
+
+.stat-row { display: flex; align-items: center; gap: 15px; margin-bottom: 12px; }
+.stat-label { width: 100px; font-size: 0.75rem; text-transform: uppercase; font-weight: 800; color: #a4b0be; }
+.bar-bg { flex: 1; height: 10px; background: #f1f2f6; border-radius: 5px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 5px; transition: 0.5s ease-out; }
+.stat-num { width: 30px; font-weight: 900; color: #2f3542; }
+
+.details-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, 1fr);
   gap: 20px;
-  margin-top: 15px;
 }
 
-.info-item { display: flex; flex-direction: column; }
-.info-label { font-size: 0.8rem; color: #999; font-weight: bold; }
-.info-val { font-size: 1.1rem; font-weight: bold; color: #333; }
+.detail-item { display: flex; flex-direction: column; }
+.detail-item .label { font-size: 0.8rem; color: #a4b0be; font-weight: 700; }
+.detail-item .value { font-size: 1.2rem; font-weight: 900; color: #2f3542; }
 
-.type-tag {
-  padding: 5px 15px; border-radius: 20px; color: white;
-  font-weight: bold; font-size: 0.8rem; margin: 5px;
+.type-pill {
+  padding: 6px 18px; border-radius: 50px; color: white;
+  font-weight: 800; font-size: 0.8rem; margin: 0 5px;
+  text-transform: uppercase;
 }
 
-@media (max-width: 768px) {
-  .main-card { grid-template-columns: 1fr; }
+@media (max-width: 850px) {
+  .pokemon-container { grid-template-columns: 1fr; }
 }
 </style>
