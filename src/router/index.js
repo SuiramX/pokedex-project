@@ -1,21 +1,26 @@
-import { createRouter, createWebHistory } from 'vue-router';
-import PokeList from '../views/PokeList.vue';
-import PokeDetails from '../views/PokeDetails.vue';
+import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '../stores/auth'
+import PokeList from '../views/PokeList.vue'
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    {
-      path: '/',
-      name: 'list',
-      component: PokeList
-    },
-    {
-      path: '/pokemon/:id',
-      name: 'details',
-      component: PokeDetails
-    }
+    { path: '/', component: PokeList },
+    { path: '/pokemon/:id', component: () => import('../views/PokeDetails.vue') },
+    { path: '/favoris', component: () => import('../views/FavouritesView.vue') }
   ]
-});
+})
 
-export default router;
+// Navigation guard
+router.beforeEach((to, from, next) => {
+  const authStore = useAuthStore()
+  
+  if (to.path === '/favoris' && !authStore.isAuthenticated) {
+    // Rediriger vers la page d'accueil si non authentifié
+    next('/')
+  } else {
+    next()
+  }
+})
+
+export default router

@@ -1,7 +1,11 @@
 <script setup>
 import { computed } from 'vue';
+import { useFavouritesStore } from '../stores/favourites'; // Import du store
+import { useAuthStore } from '../stores/auth'; // Import du store auth
 
 const props = defineProps(['pokemon']);
+const store = useFavouritesStore(); // Initialisation du store
+const authStore = useAuthStore(); // Initialisation du store auth
 
 const typeColors = {
   Acier: '#BBC5C4', Combat: '#A55239', Dragon: '#8859D5', Eau: '#2980EF',
@@ -11,23 +15,37 @@ const typeColors = {
   Ténèbres: '#4F4747', Vol: '#79A4FF'
 };
 
+// Vérifie si ce Pokémon est déjà dans les favoris
+const isFav = computed(() => 
+  store.favouritePokemons.some(p => p.pokedex_id === props.pokemon.pokedex_id)
+);
+
 const mainColor = computed(() => {
   const firstType = props.pokemon.types[0]?.name;
   return typeColors[firstType] || '#ffffff';
 });
 
-// Génération des variables CSS dynamiques
 const cardStyle = computed(() => {
   return {
     '--type-color': mainColor.value,
-    '--type-color-bg': `${mainColor.value}10`, // 10% d'opacité
-    '--type-color-glow': `${mainColor.value}30`, // 30% d'opacité
+    '--type-color-bg': `${mainColor.value}10`,
+    '--type-color-glow': `${mainColor.value}30`,
   };
 });
 </script>
 
 <template>
   <div class="card" :style="cardStyle">
+    <button 
+      v-if="authStore.isAuthenticated"
+      class="fav-button" 
+      :class="{ 'is-active': isFav }"
+      @click.stop="store.toggleFavourite(pokemon)"
+    >
+      <span v-if="isFav">★</span>
+      <span v-else>☆</span>
+    </button>
+
     <span class="pokedex-number">#{{ pokemon.pokedex_id.toString().padStart(3, '0') }}</span>
     
     <div class="image-section">
@@ -55,7 +73,35 @@ const cardStyle = computed(() => {
 </template>
 
 <style scoped>
+/* Tes styles existants ... */
+
+.fav-button {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  background: none;
+  border: none;
+  font-size: 1.6rem;
+  cursor: pointer;
+  z-index: 10;
+  color: #ddd;
+  transition: transform 0.2s ease, color 0.3s ease;
+  padding: 0;
+  line-height: 1;
+}
+
+.fav-button:hover {
+  transform: scale(1.2);
+  color: #ffcb05;
+}
+
+.fav-button.is-active {
+  color: #ffcb05;
+  filter: drop-shadow(0 0 5px rgba(255, 203, 5, 0.4));
+}
+
 .card {
+  /* Garde ton CSS actuel ici */
   --transition: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   background: white;
@@ -68,9 +114,8 @@ const cardStyle = computed(() => {
   border: 1px solid rgba(0, 0, 0, 0.05);
   cursor: pointer;
   overflow: hidden;
-  /* Utilisation de la variable de fond */
   background: linear-gradient(180deg, #ffffff 0%, var(--type-color-bg) 100%);
-}
+} 
 
 .card:hover {
   transform: translateY(-12px);

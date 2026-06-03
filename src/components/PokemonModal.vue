@@ -1,8 +1,13 @@
 <script setup>
 import { computed } from 'vue';
+import { useFavouritesStore } from '../stores/favourites'; // Import de Pinia
+import { useAuthStore } from '../stores/auth'; // Import du store auth
 
 const props = defineProps(['pokemon']);
-defineEmits(['close']);
+const emit = defineEmits(['close']);
+
+const store = useFavouritesStore();
+const authStore = useAuthStore();
 
 const typeColors = {
   Acier: '#BBC5C4', Combat: '#A55239', Dragon: '#8859D5', Eau: '#2980EF',
@@ -12,13 +17,18 @@ const typeColors = {
   Ténèbres: '#4F4747', Vol: '#79A4FF'
 };
 
-// On récupère la couleur principale basée sur le premier type
+// Vérification si le pokemon est en favori
+const isFav = computed(() => 
+  store.favouritePokemons.some(p => p.pokedex_id === props.pokemon.pokedex_id)
+);
+
+// Couleur principale pour le thème dynamique
 const mainColor = computed(() => {
   const firstType = props.pokemon.types[0]?.name;
   return typeColors[firstType] || '#444444';
 });
 
-// Calcul des styles dynamiques pour la carte
+// Styles dynamiques du modal
 const modalTheme = computed(() => {
   return {
     '--type-color': mainColor.value,
@@ -34,6 +44,16 @@ const getStatWidth = (val) => (val / 150) * 100 + '%';
   <div class="modal-overlay" @click="$emit('close')">
     <div class="modal-content" @click.stop :style="modalTheme">
       
+      <button 
+        v-if="authStore.isAuthenticated"
+        class="fav-btn" 
+        :class="{ 'is-active': isFav }"
+        @click="store.toggleFavourite(pokemon)"
+        title="Ajouter aux favoris"
+      >
+        {{ isFav ? '★' : '☆' }}
+      </button>
+
       <button class="close-btn" @click="$emit('close')">&times;</button>
 
       <div class="image-container">
@@ -94,7 +114,7 @@ const getStatWidth = (val) => (val / 150) * 100 + '%';
 }
 
 .modal-content {
-  background: var(--type-bg); /* Fond dégradé dynamique */
+  background: var(--type-bg);
   color: white;
   padding: 35px;
   border-radius: 30px;
@@ -105,8 +125,35 @@ const getStatWidth = (val) => (val / 150) * 100 + '%';
   border: 1px solid rgba(255, 255, 255, 0.1);
   overflow: hidden;
   transition: all 0.4s ease;
+  text-align: center;
 }
 
+/* Boutons du haut */
+.close-btn, .fav-btn {
+  position: absolute; top: 15px;
+  width: 35px; height: 35px; border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.2);
+  color: white; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.3s ease;
+  z-index: 10;
+}
+
+.close-btn { right: 15px; font-size: 1.5rem; }
+.fav-btn { left: 15px; font-size: 1.2rem; color: #ccc; }
+
+.close-btn:hover, .fav-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.1);
+}
+
+.fav-btn.is-active {
+  color: #ffcb05;
+  text-shadow: 0 0 8px rgba(255, 203, 5, 0.6);
+}
+
+/* Image */
 .image-container {
   position: relative;
   margin-bottom: 20px;
@@ -117,12 +164,7 @@ const getStatWidth = (val) => (val / 150) * 100 + '%';
 .pokemon-img {
   width: 160px;
   filter: drop-shadow(0 10px 20px rgba(0,0,0,0.3));
-  transition: transform 0.3s ease;
   z-index: 2;
-}
-
-.modal-content:hover .pokemon-img {
-  transform: scale(1.1);
 }
 
 .glow-effect {
@@ -132,26 +174,12 @@ const getStatWidth = (val) => (val / 150) * 100 + '%';
   z-index: 1;
 }
 
-.pokemon-name {
-  font-size: 2.2rem;
-  margin: 0;
-  font-weight: 800;
-}
-
-.types-row {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 10px;
-}
-
+/* Texte et Badges */
+.pokemon-name { font-size: 2.2rem; margin: 0; font-weight: 800; text-transform: capitalize; }
+.types-row { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
 .type-badge {
-  padding: 4px 12px;
-  border-radius: 10px;
-  font-size: 0.75rem;
-  font-weight: bold;
-  text-transform: uppercase;
-  box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+  padding: 4px 12px; border-radius: 10px;
+  font-size: 0.75rem; font-weight: bold; text-transform: uppercase;
 }
 
 .divider {
@@ -160,83 +188,20 @@ const getStatWidth = (val) => (val / 150) * 100 + '%';
   margin: 25px 0;
 }
 
-.stats-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 15px;
-}
+/* Statistiques */
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; text-align: left; }
+.stat-info { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 0.7rem; font-weight: 800; }
+.stat-bar-bg { background: rgba(255, 255, 255, 0.1); height: 8px; border-radius: 10px; }
+.stat-bar-fill { height: 100%; border-radius: 10px; transition: width 0.8s ease; box-shadow: 0 0 10px var(--type-color); }
 
-.stat-info {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 5px;
-  font-size: 0.7rem;
-  font-weight: 800;
-  color: #eee;
-}
-
-.stat-bar-bg {
-  background: rgba(255, 255, 255, 0.1);
-  height: 8px;
-  border-radius: 10px;
-}
-
-.stat-bar-fill {
-  height: 100%;
-  border-radius: 10px;
-  transition: width 0.8s cubic-bezier(0.1, 0.5, 0.5, 1);
-  box-shadow: 0 0 10px var(--type-color);
-}
-
-.close-btn {
-  position: absolute; top: 15px; right: 15px;
-  width: 35px; height: 35px; border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(0, 0, 0, 0.2);
-  color: white; cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 1.5rem; z-index: 10;
-}
-
-.close-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
-  transform: scale(1.1);
-}
-.action-footer {
-  margin-top: 25px;
-  display: flex;
-  justify-content: center;
-}
-
+/* Footer Action */
+.action-footer { margin-top: 30px; display: flex; justify-content: center; }
 .details-link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: var(--type-color);
-  color: white;
-  text-decoration: none;
-  padding: 12px 24px;
-  border-radius: 15px;
-  font-weight: 800;
-  font-size: 0.9rem;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
-  transition: all 0.3s ease;
+  display: flex; align-items: center; gap: 10px;
+  background: var(--type-color); color: white; text-decoration: none;
+  padding: 12px 24px; border-radius: 15px; font-weight: 800;
+  font-size: 0.9rem; text-transform: uppercase; transition: 0.3s;
 }
 
-.details-link:hover {
-  transform: translateY(-3px);
-  filter: brightness(1.2);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
-}
-
-.details-link .icon {
-  font-size: 1.2rem;
-  transition: transform 0.3s ease;
-}
-
-.details-link:hover .icon {
-  transform: translateX(5px);
-}
+.details-link:hover { transform: translateY(-3px); filter: brightness(1.1); box-shadow: 0 8px 20px rgba(0,0,0,0.3); }
 </style>
